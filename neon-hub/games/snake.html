@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>🔥 NEON SNAKE 🔥</title>
+<style>
+  :root {
+    --pink: #ff00de;
+    --cyan: #00fff9;
+    --lime: #39ff14;
+    --yellow: #ffe600;
+    --orange: #ff8800;
+    --purple: #8800ff;
+    --red: #ff3355;
+    --bg: #05000a;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    height: 100%; overflow: hidden; background: var(--bg);
+    font-family: 'Courier New', monospace; color: #fff;
+    touch-action: none; -webkit-user-select: none; user-select: none;
+  }
+  #game { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+
+  .hud {
+    position: fixed; top: 0; left: 0; right: 0; padding: 14px 18px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; z-index: 10; font-size: 13px; letter-spacing: 2px;
+  }
+  .hud-left, .hud-right { display: flex; flex-direction: column; gap: 6px; }
+  .hud-right { text-align: right; }
+  .stat { color: var(--cyan); text-shadow: 0 0 6px var(--cyan); }
+  .stat.pink { color: var(--pink); text-shadow: 0 0 6px var(--pink); }
+  .stat.lime { color: var(--lime); text-shadow: 0 0 6px var(--lime); }
+  .stat.yellow { color: var(--yellow); text-shadow: 0 0 6px var(--yellow); }
+  .stat.red { color: var(--red); text-shadow: 0 0 6px var(--red); }
+
+  .overlay {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 18px; padding: 24px;
+    background: rgba(5,0,10,0.88); backdrop-filter: blur(6px);
+    z-index: 100; text-align: center; transition: opacity 0.3s;
+  }
+  .overlay.hidden { opacity: 0; pointer-events: none; }
+  .overlay h1 {
+    font-size: clamp(28px, 7vw, 64px); font-weight: 900; letter-spacing: 6px;
+    color: #fff; text-shadow: 0 0 10px var(--lime), 0 0 25px var(--lime), 0 0 50px var(--lime);
+    animation: pulse 2s infinite alternate;
+  }
+  @keyframes pulse { from { filter: brightness(1); } to { filter: brightness(1.4); } }
+  .overlay h2 { font-size: clamp(20px, 5vw, 40px); letter-spacing: 5px; color: var(--yellow); text-shadow: 0 0 15px var(--yellow); }
+  .overlay p { font-size: 13px; line-height: 1.8; letter-spacing: 1.5px; color: #bbb; max-width: 420px; }
+  .overlay p b { color: var(--lime); }
+  .controls-list { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; font-size: 13px; letter-spacing: 1px; }
+  .controls-list span {
+    display: inline-block; padding: 3px 10px; border: 1px solid var(--lime);
+    border-radius: 4px; color: var(--lime); margin-right: 8px; font-weight: bold;
+  }
+  .btn {
+    position: relative; padding: 16px 52px; font-size: 18px;
+    font-family: 'Courier New', monospace; font-weight: 900;
+    letter-spacing: 4px; text-transform: uppercase; color: #fff;
+    background: transparent; border: 2px solid var(--lime); border-radius: 4px;
+    cursor: pointer; transition: 0.25s; box-shadow: 0 0 15px var(--lime);
+    text-shadow: 0 0 10px var(--lime); pointer-events: auto;
+  }
+  .btn:hover, .btn:focus {
+    background: var(--lime); color: var(--bg);
+    box-shadow: 0 0 30px var(--lime), 0 0 60px var(--lime);
+    transform: scale(1.05); text-shadow: none; outline: none;
+  }
+  .stats-final { display: flex; gap: 28px; margin: 10px 0; flex-wrap: wrap; justify-content: center; }
+  .stats-final div { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .stats-final .val { font-size: 26px; font-weight: bold; color: var(--yellow); text-shadow: 0 0 12px var(--yellow); }
+  .stats-final .lbl { font-size: 11px; letter-spacing: 2px; color: #888; }
+
+  .dpad {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    display: none; grid-template-columns: repeat(3, 60px); grid-template-rows: repeat(3, 60px);
+    gap: 6px; z-index: 20;
+  }
+  .dpad button {
+    background: rgba(57,255,20,0.1); border: 2px solid var(--lime);
+    border-radius: 10px; color: var(--lime); font-size: 24px; font-weight: bold;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 10px rgba(57,255,20,0.3);
+    font-family: 'Courier New', monospace;
+    transition: 0.1s;
+  }
+  .dpad button:active { background: var(--lime); color: var(--bg); }
+  .dpad .up { grid-column: 2; grid-row: 1; }
+  .dpad .left { grid-column: 1; grid-row: 2; }
+  .dpad .down { grid-column: 2; grid-row: 3; }
+  .dpad .right { grid-column: 3; grid-row: 2; }
+  @media (hover: none) and (pointer: coarse) { .dpad { display: grid; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.001s !important; transition-duration: 0.001s !important; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div class="hud">
+  <div class="hud-left">
+    <div class="stat lime">СЧЁТ <span id="scoreText">0</span></div>
+    <div class="stat cyan">ДЛИНА <span id="lengthText">3</span></div>
+    <div class="stat pink">УРОВЕНЬ <span id="levelText">1</span></div>
+  </div>
+  <div class="hud-right">
+    <div class="stat yellow">РЕКОРД <span id="bestText">0</span></div>
+    <div class="stat red">СКОРОСТЬ <span id="speedText">1.0</span>x</div>
+    <div class="stat" style="color:#aaa">БОНУС <span id="bonusText">—</span></div>
+  </div>
+</div>
+
+<div class="overlay" id="startOverlay">
+  <h1>NEON SNAKE</h1>
+  <p>Собирай светящиеся сферы, расти и не врезайся! <b>Стены телепортируют</b> — проходи сквозь них.</p>
+  <div class="controls-list">
+    <div><span>WASD</span> / <span>СТРЕЛКИ</span> — движение</div>
+    <div><span>ПРОБЕЛ</span> — ускорение</div>
+    <div><span>P</span> — пауза</div>
+  </div>
+  <p><b>Жёлтая сфера</b> — бонус x2 на 5 секунд. Не зевай!</p>
+  <button class="btn" id="startBtn">ИГРАТЬ</button>
+</div>
+
+<div class="overlay hidden" id="overOverlay">
+  <h2 id="overTitle">ИГРА ОКОНЧЕНА</h2>
+  <div class="stats-final">
+    <div><span class="val" id="finalScore">0</span><span class="lbl">СЧЁТ</span></div>
+    <div><span class="val" id="finalLength">0</span><span class="lbl">ДЛИНА</span></div>
+    <div><span class="val" id="finalLevel">1</span><span class="lbl">УРОВЕНЬ</span></div>
+  </div>
+  <p id="overMsg">Неплохо! Но можно круче.</p>
+  <button class="btn" id="restartBtn">ЕЩЁ РАЗ</button>
+</div>
+
+<div class="dpad" id="dpad">
+  <button class="up" data-dir="up">▲</button>
+  <button class="left" data-dir="left">◀</button>
+  <button class="down" data-dir="down">▼</button>
+  <button class="right" data-dir="right">▶</button>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ============================================================
+  // CANVAS
+  // ============================================================
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  let W = 0, H = 0;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // DOM
+  const scoreText = document.getElementById('scoreText');
+  const lengthText = document.getElementById('lengthText');
+  const levelText = document.getElementById('levelText');
+  const bestText = document.getElementById('bestText');
+  const speedText = document.getElementById('speedText');
+  const bonusText = document.getElementById('bonusText');
+  const startOverlay = document.getElementById('startOverlay');
+  const overOverlay = document.getElementById('overOverlay');
+  const startBtn = document.getElementById('startBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const overTitle = document.getElementById('overTitle');
+  const finalScore = document.getElementById('finalScore');
+  const finalLength = document.getElementById('finalLength');
+  const finalLevel = document.getElementById('finalLevel');
+  const overMsg = document.getElementById('overMsg');
+  const dpad = document.getElementById('dpad');
+
+  // ============================================================
+  // AUDIO
+  // ============================================================
+  let audioCtx = null;
+  let sfxGain = null;
+  function initAudio() {
+    if (audioCtx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    audioCtx = new AC();
+    sfxGain = audioCtx.createGain();
+    sfxGain.gain.value = 0.35;
+    sfxGain.connect(audioCtx.destination);
+  }
+  function resumeAudio() {
+    initAudio();
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function beep(freq, dur = 0.06, type = 'square', vol = 0.04) {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+    osc.connect(g).connect(sfxGain);
+    osc.start();
+    osc.stop(audioCtx.currentTime + dur);
+  }
+
+  // ============================================================
+  // STATE
+  // ============================================================
+  const STATE = { MENU: 'menu', PLAYING: 'playing', PAUSED: 'paused', OVER: 'over' };
+  let state = STATE.MENU;
+  let gameTime = 0;
+  let lastTime = 0;
+
+  // Сетка
+  const CELL = 28;
+  let COLS = 0, ROWS = 0;
+  let OFF_X = 0, OFF_Y = 0;
+
+  // Змейка
+  let snake = [];
+  let dir = { x: 1, y: 0 };
+  let nextDir = { x: 1, y: 0 };
+  let moveTimer = 0;
+  let moveInterval = 0.14; // секунд на шаг
+  let speedBoost = false;
+  let speedBoostTimer = 0;
+
+  // Еда
+  let food = { x: 0, y: 0 };
+  let bonusFood = null; // { x, y, life }
+  let bonusMultiplier = 1;
+  let bonusTimer = 0;
+
+  // Статы
+  let score = 0;
+  let level = 1;
+  let bestScore = Number(localStorage.getItem('neon_snake_best') || 0);
+  let foodEaten = 0;
+
+  // Частицы
+  let particles = [];
+
+  // Контроль
+  const keys = {};
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    keys[k] = true;
+    if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault();
+
+    if ((k === 'w' || k === 'ц' || k === 'arrowup') && dir.y !== 1) nextDir = { x: 0, y: -1 };
+    if ((k === 's' || k === 'ы' || k === 'arrowdown') && dir.y !== -1) nextDir = { x: 0, y: 1 };
+    if ((k === 'a' || k === 'ф' || k === 'arrowleft') && dir.x !== 1) nextDir = { x: -1, y: 0 };
+    if ((k === 'd' || k === 'в' || k === 'arrowright') && dir.x !== -1) nextDir = { x: 1, y: 0 };
+
+    if (k === 'p' && (state === STATE.PLAYING || state === STATE.PAUSED)) togglePause();
+  });
+  window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+  dpad.addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const d = btn.dataset.dir;
+    if (d === 'up' && dir.y !== 1) nextDir = { x: 0, y: -1 };
+    if (d === 'down' && dir.y !== -1) nextDir = { x: 0, y: 1 };
+    if (d === 'left' && dir.x !== 1) nextDir = { x: -1, y: 0 };
+    if (d === 'right' && dir.x !== -1) nextDir = { x: 1, y: 0 };
+  });
+
+  // Свайпы для мобилок
+  let touchStart = null;
+  canvas.addEventListener('touchstart', e => {
+    if (e.touches.length > 0) {
+      touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }
+  }, { passive: true });
+  canvas.addEventListener('touchmove', e => {
+    if (!touchStart || e.touches.length === 0) return;
+    const dx = e.touches[0].clientX - touchStart.x;
+    const dy = e.touches[0].clientY - touchStart.y;
+    if (Math.hypot(dx, dy) < 30) return;
+    if (Math.abs(dx) > Math.abs(dy)) {
+      if (dx > 0 && dir.x !== -1) nextDir = { x: 1, y: 0 };
+      else if (dx < 0 && dir.x !== 1) nextDir = { x: -1, y: 0 };
+    } else {
+      if (dy > 0 && dir.y !== -1) nextDir = { x: 0, y: 1 };
+      else if (dy < 0 && dir.y !== 1) nextDir = { x: 0, y: -1 };
+    }
+    touchStart = null;
+  }, { passive: true });
+  canvas.addEventListener('touchend', () => { touchStart = null; }, { passive: true });
+
+  // ============================================================
+  // ХЕЛПЕРЫ
+  // ============================================================
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+  function updateHUD() {
+    scoreText.textContent = score;
+    lengthText.textContent = snake.length;
+    levelText.textContent = level;
+    bestText.textContent = bestScore;
+    speedText.textContent = (1 + (0.14 / moveInterval - 1)).toFixed(1);
+    if (bonusTimer > 0) {
+      bonusText.textContent = 'x2 ' + Math.ceil(bonusTimer) + 'с';
+      bonusText.style.color = '#ffe600';
+    } else {
+      bonusText.textContent = '—';
+      bonusText.style.color = '#aaa';
+    }
+  }
+
+  function spawnFood() {
+    let tries = 0;
+    while (tries < 200) {
+      const fx = (Math.random() * COLS) | 0;
+      const fy = (Math.random() * ROWS) | 0;
+      if (!snake.some(s => s.x === fx && s.y === fy) &&
+          !(food && food.x === fx && food.y === fy) &&
+          !(bonusFood && bonusFood.x === fx && bonusFood.y === fy)) {
+        food = { x: fx, y: fy };
+        return;
+      }
+      tries++;
+    }
+    // Fallback — просто в центр
+    food = { x: (COLS / 2) | 0, y: (ROWS / 2) | 0 };
+  }
+
+  function spawnBonusFood() {
+    let tries = 0;
+    while (tries < 200) {
+      const fx = (Math.random() * COLS) | 0;
+      const fy = (Math.random() * ROWS) | 0;
+      if (!snake.some(s => s.x === fx && s.y === fy) &&
+          !(food && food.x === fx && food.y === fy)) {
+        bonusFood = { x: fx, y: fy, life: 6 };
+        return;
+      }
+      tries++;
+    }
+  }
+
+  function cellToXY(cx, cy) {
+    return { x: OFF_X + cx * CELL + CELL / 2, y: OFF_Y + cy * CELL + CELL / 2 };
+  }
+
+  // ============================================================
+  // UPDATE
+  // ============================================================
+  function update(dt) {
+    gameTime += dt;
+
+    // Speed boost от пробела
+    speedBoost = keys[' '];
+    if (speedBoost) {
+      speedBoostTimer += dt;
+      if (speedBoostTimer > 1.2) speedBoost = false; // ограничение подряд
+    } else {
+      speedBoostTimer = Math.max(0, speedBoostTimer - dt * 2);
+    }
+
+    // Таймер бонуса
+    if (bonusTimer > 0) {
+      bonusTimer -= dt;
+      if (bonusTimer <= 0) {
+        bonusMultiplier = 1;
+        bonusTimer = 0;
+        updateHUD();
+      }
+    }
+
+    // Таймер бонусной еды
+    if (bonusFood) {
+      bonusFood.life -= dt;
+      if (bonusFood.life <= 0) bonusFood = null;
+    }
+
+    // Частицы
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.95;
+      p.vy *= 0.95;
+      p.vy += 100 * dt;
+      p.life -= dt * 1.8;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // Движение змейки по таймеру
+    const interval = speedBoost ? moveInterval * 0.5 : moveInterval;
+    moveTimer += dt;
+    if (moveTimer < interval) {
+      updateHUD();
+      return;
+    }
+    moveTimer -= interval;
+
+    // Применяем направление
+    dir = { ...nextDir };
+
+    // Новая голова
+    let nx = snake[0].x + dir.x;
+    let ny = snake[0].y + dir.y;
+
+    // Порталы по краям
+    if (nx < 0) nx = COLS - 1;
+    if (nx >= COLS) nx = 0;
+    if (ny < 0) ny = ROWS - 1;
+    if (ny >= ROWS) ny = 0;
+
+    // Проверка на себя
+    if (snake.some(s => s.x === nx && s.y === ny)) {
+      gameOver();
+      return;
+    }
+
+    const head = { x: nx, y: ny };
+    snake.unshift(head);
+
+    // Съели еду?
+    let ate = false;
+    if (head.x === food.x && head.y === food.y) {
+      ate = true;
+      const gain = 10 * bonusMultiplier;
+      score += gain;
+      foodEaten++;
+      beep(600 + (foodEaten % 10) * 40, 0.08, 'square', 0.05);
+
+      // Частицы
+      const pos = cellToXY(head.x, head.y);
+      for (let i = 0; i < 10; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = rand(60, 200);
+        particles.push({
+          x: pos.x, y: pos.y,
+          vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+          life: rand(0.3, 0.7), color: bonusMultiplier > 1 ? '#ffe600' : '#39ff14', size: rand(2, 5)
+        });
+      }
+
+      spawnFood();
+
+      // Каждые 5 яблок — бонусная еда
+      if (foodEaten % 5 === 0 && !bonusFood) {
+        spawnBonusFood();
+      }
+    } else if (bonusFood && head.x === bonusFood.x && head.y === bonusFood.y) {
+      ate = true;
+      score += 50;
+      bonusMultiplier = 2;
+      bonusTimer = 5;
+      beep(880, 0.1, 'sine', 0.06);
+      setTimeout(() => beep(1100, 0.1, 'sine', 0.06), 80);
+      setTimeout(() => beep(1320, 0.15, 'sine', 0.06), 160);
+
+      const pos = cellToXY(head.x, head.y);
+      for (let i = 0; i < 20; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = rand(80, 250);
+        particles.push({
+          x: pos.x, y: pos.y,
+          vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+          life: rand(0.3, 0.8), color: '#ffe600', size: rand(2, 5)
+        });
+      }
+      bonusFood = null;
+    }
+
+    if (!ate) {
+      snake.pop();
+    }
+
+    // Уровень — каждые 8 съеденных яблок
+    if (foodEaten > 0 && foodEaten % 8 === 0 && moveInterval > 0.06) {
+      level++;
+      moveInterval = Math.max(0.06, moveInterval * 0.92);
+      beep(880, 0.15, 'sine', 0.06);
+      setTimeout(() => beep(1100, 0.15, 'sine', 0.06), 100);
+    }
+
+    updateHUD();
+  }
+
+  // ============================================================
+  // DRAW
+  // ============================================================
+  function draw() {
+    // Фон
+    ctx.fillStyle = 'rgba(5, 0, 10, 0.35)';
+    ctx.fillRect(0, 0, W, H);
+
+    // Сетка
+    ctx.strokeStyle = 'rgba(57, 255, 20, 0.06)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= COLS; x++) {
+      const px = OFF_X + x * CELL;
+      ctx.beginPath(); ctx.moveTo(px, OFF_Y); ctx.lineTo(px, OFF_Y + ROWS * CELL); ctx.stroke();
+    }
+    for (let y = 0; y <= ROWS; y++) {
+      const py = OFF_Y + y * CELL;
+      ctx.beginPath(); ctx.moveTo(OFF_X, py); ctx.lineTo(OFF_X + COLS * CELL, py); ctx.stroke();
+    }
+
+    // Рамка
+    ctx.strokeStyle = 'rgba(57, 255, 20, 0.3)';
+    ctx.lineWidth = 2;
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = '#39ff14';
+    ctx.strokeRect(OFF_X, OFF_Y, COLS * CELL, ROWS * CELL);
+    ctx.shadowBlur = 0;
+
+    // Частицы
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = p.color;
+      ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+    }
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+
+    // Еда
+    const foodPos = cellToXY(food.x, food.y);
+    const foodPulse = 1 + Math.sin(gameTime * 6) * 0.15;
+    ctx.save();
+    ctx.shadowBlur = 25;
+    ctx.shadowColor = '#39ff14';
+    ctx.fillStyle = '#39ff14';
+    ctx.beginPath();
+    ctx.arc(foodPos.x, foodPos.y, CELL * 0.32 * foodPulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(foodPos.x, foodPos.y, CELL * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Бонусная еда
+    if (bonusFood) {
+      const bp = cellToXY(bonusFood.x, bonusFood.y);
+      const bpPulse = 1 + Math.sin(gameTime * 10) * 0.25;
+      ctx.save();
+      ctx.shadowBlur = 30;
+      ctx.shadowColor = '#ffe600';
+      ctx.fillStyle = '#ffe600';
+      ctx.beginPath();
+      ctx.arc(bp.x, bp.y, CELL * 0.38 * bpPulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      // Вращающаяся звезда
+      ctx.translate(bp.x, bp.y);
+      ctx.rotate(gameTime * 3);
+      ctx.fillStyle = '#05000a';
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const a = (i * 2 * Math.PI / 5) - Math.PI / 2;
+        const a2 = a + Math.PI / 5;
+        const r1 = CELL * 0.22;
+        const r2 = CELL * 0.1;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+        else ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
+        ctx.lineTo(Math.cos(a2) * r2, Math.sin(a2) * r2);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Змейка
+    for (let i = snake.length - 1; i >= 0; i--) {
+      const s = snake[i];
+      const pos = cellToXY(s.x, s.y);
+      const isHead = i === 0;
+      const t = 1 - i / Math.max(1, snake.length);
+
+      ctx.save();
+      // Свечение зависит от головы
+      ctx.shadowBlur = isHead ? 25 : 12;
+      const hue = 140 + (i * 4) % 100; // Градиент от зелёного к голубому
+      ctx.shadowColor = `hsl(${hue}, 100%, 60%)`;
+      ctx.fillStyle = `hsl(${hue}, 100%, ${isHead ? 70 : 50 + t * 20}%)`;
+
+      const size = isHead ? CELL * 0.85 : CELL * (0.7 + t * 0.1);
+      const r = size * 0.25;
+      const x = pos.x - size / 2;
+      const y = pos.y - size / 2;
+
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + size, y, x + size, y + size, r);
+      ctx.arcTo(x + size, y + size, x, y + size, r);
+      ctx.arcTo(x, y + size, x, y, r);
+      ctx.arcTo(x, y, x + size, y, r);
+      ctx.closePath();
+      ctx.fill();
+
+      if (isHead) {
+        // Глаза
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#ffffff';
+        const eyeSize = size * 0.18;
+        const eyeOffset = size * 0.2;
+        // Смещение глаз по направлению
+        const ex = dir.x * eyeOffset;
+        const ey = dir.y * eyeOffset;
+        const px = dir.y !== 0 ? eyeOffset : 0;
+        const py = dir.x !== 0 ? eyeOffset : 0;
+
+        ctx.beginPath();
+        ctx.arc(pos.x + ex - px, pos.y + ey - py, eyeSize, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(pos.x + ex + px, pos.y + ey + py, eyeSize, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Зрачки
+        ctx.fillStyle = '#05000a';
+        ctx.beginPath();
+        ctx.arc(pos.x + ex - px + dir.x * 2, pos.y + ey - py + dir.y * 2, eyeSize * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(pos.x + ex + px + dir.x * 2, pos.y + ey + py + dir.y * 2, eyeSize * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Overlay "нажми старт" если не играем
+    if (state === STATE.MENU) {
+      ctx.fillStyle = 'rgba(5, 0, 10, 0.6)';
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  // ============================================================
+  // LOOP
+  // ============================================================
+  function loop(now) {
+    if (state !== STATE.PLAYING) return;
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    draw();
+    if (state === STATE.PLAYING) requestAnimationFrame(loop);
+  }
+
+  // ============================================================
+  // ИНИЦИАЛИЗАЦИЯ СЕТКИ
+  // ============================================================
+  function computeGrid() {
+    // Оставляем место под HUD и рамку
+    const maxW = W - 40;
+    const maxH = H - 140;
+
+    // Считаем сколько клеток влезает
+    COLS = Math.floor(maxW / CELL);
+    ROWS = Math.floor(maxH / CELL);
+
+    // Минимум
+    COLS = Math.max(10, Math.min(COLS, 30));
+    ROWS = Math.max(10, Math.min(ROWS, 22));
+
+    const gridW = COLS * CELL;
+    const gridH = ROWS * CELL;
+
+    OFF_X = (W - gridW) / 2;
+    OFF_Y = (H - gridH) / 2 + 20;
+  }
+
+  // ============================================================
+  // STATE MGMT
+  // ============================================================
+  function startGame() {
+    computeGrid();
+
+    // Сброс
+    score = 0;
+    level = 1;
+    foodEaten = 0;
+    moveInterval = 0.14;
+    moveTimer = 0;
+    speedBoost = false;
+    speedBoostTimer = 0;
+    bonusMultiplier = 1;
+    bonusTimer = 0;
+    bonusFood = null;
+    particles = [];
+
+    // Стартовая змейка из 3 сегментов в центре
+    const cx = Math.floor(COLS / 2);
+    const cy = Math.floor(ROWS / 2);
+    snake = [
+      { x: cx, y: cy },
+      { x: cx - 1, y: cy },
+      { x: cx - 2, y: cy }
+    ];
+    dir = { x: 1, y: 0 };
+    nextDir = { x: 1, y: 0 };
+
+    spawnFood();
+    updateHUD();
+
+    state = STATE.PLAYING;
+    lastTime = performance.now();
+    startOverlay.classList.add('hidden');
+    overOverlay.classList.add('hidden');
+
+    resumeAudio();
+    beep(440, 0.1, 'sine', 0.05);
+    setTimeout(() => beep(660, 0.1, 'sine', 0.05), 100);
+
+    requestAnimationFrame(loop);
+  }
+
+  function gameOver() {
+    state = STATE.OVER;
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem('neon_snake_best', bestScore);
+      overTitle.textContent = '🏆 НОВЫЙ РЕКОРД! 🏆';
+    } else {
+      overTitle.textContent = 'ИГРА ОКОНЧЕНА';
+    }
+    finalScore.textContent = score;
+    finalLength.textContent = snake.length;
+    finalLevel.textContent = level;
+
+    const msgs = [
+      'Неплохо! Но можно круче.',
+      'Попробуй проходить сквозь стены!',
+      'Лови жёлтые сферы — они дают x2!',
+      'Не зевай на поворотах.',
+      'Длина — это сила!'
+    ];
+    overMsg.textContent = msgs[(Math.random() * msgs.length) | 0];
+    overOverlay.classList.remove('hidden');
+    updateHUD();
+    beep(200, 0.3, 'sawtooth', 0.08);
+    setTimeout(() => beep(150, 0.3, 'sawtooth', 0.06), 200);
+    setTimeout(() => beep(100, 0.4, 'sawtooth', 0.06), 400);
+
+    // Финальный взрыв частиц
+    const head = snake[0];
+    const pos = cellToXY(head.x, head.y);
+    for (let i = 0; i < 40; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = rand(100, 400);
+      particles.push({
+        x: pos.x, y: pos.y,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        life: rand(0.5, 1.2), color: '#ff3355', size: rand(2, 6)
+      });
+    }
+  }
+
+  function togglePause() {
+    if (state === STATE.PLAYING) {
+      state = STATE.PAUSED;
+      overTitle.textContent = 'ПАУЗА';
+      overMsg.textContent = 'Нажми P чтобы продолжить';
+      finalScore.parentElement.parentElement.style.display = 'none';
+      overOverlay.classList.remove('hidden');
+    } else if (state === STATE.PAUSED) {
+      state = STATE.PLAYING;
+      finalScore.parentElement.parentElement.style.display = '';
+      lastTime = performance.now();
+      overOverlay.classList.add('hidden');
+      requestAnimationFrame(loop);
+    }
+  }
+
+  startBtn.addEventListener('click', () => { resumeAudio(); startGame(); });
+  restartBtn.addEventListener('click', () => { resumeAudio(); startGame(); });
+
+  ctx.fillStyle = '#05000a';
+  ctx.fillRect(0, 0, W, H);
+
+  // Демо-сетка на старте
+  computeGrid();
+})();
+</script>
+</body>
+</html>

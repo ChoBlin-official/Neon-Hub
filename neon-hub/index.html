@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🔥 NEON HUB 🔥</title>
+<style>
+  :root {
+    --pink: #ff00de;
+    --cyan: #00fff9;
+    --lime: #39ff14;
+    --yellow: #ffe600;
+    --red: #ff3355;
+    --purple: #8800ff;
+    --orange: #ff8800;
+    --bg: #05000a;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    min-height: 100%; background: var(--bg);
+    font-family: 'Courier New', monospace; color: #fff;
+    overflow-x: hidden; -webkit-user-select: none; user-select: none;
+  }
+
+  #bg-canvas {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  }
+
+  .container {
+    position: relative; z-index: 1;
+    max-width: 1400px; margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+
+  /* ===== ЗАГОЛОВОК ===== */
+  header {
+    text-align: center;
+    margin-bottom: 60px;
+    position: relative;
+  }
+
+  .logo {
+    font-size: clamp(40px, 9vw, 100px);
+    font-weight: 900;
+    letter-spacing: 8px;
+    text-transform: uppercase;
+    position: relative;
+    display: inline-block;
+    color: #fff;
+    text-shadow:
+      0 0 10px var(--cyan),
+      0 0 25px var(--cyan),
+      0 0 50px var(--cyan),
+      0 0 100px var(--cyan);
+    animation: pulse 2.5s infinite alternate;
+  }
+
+  @keyframes pulse {
+    from { filter: brightness(1); }
+    to { filter: brightness(1.4); }
+  }
+
+  .logo span {
+    color: var(--pink);
+    text-shadow: 0 0 10px var(--pink), 0 0 30px var(--pink), 0 0 60px var(--pink);
+  }
+
+  .subtitle {
+    font-size: clamp(12px, 1.6vw, 16px);
+    letter-spacing: 6px;
+    color: var(--cyan);
+    text-shadow: 0 0 10px var(--cyan);
+    margin-top: 14px;
+    animation: blink 2s infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  .stats-bar {
+    display: flex; justify-content: center; gap: 40px;
+    margin-top: 30px; flex-wrap: wrap;
+    font-size: 13px; letter-spacing: 3px;
+  }
+  .stats-bar div {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .stats-bar .num {
+    font-size: 28px; font-weight: bold; color: var(--yellow);
+    text-shadow: 0 0 15px var(--yellow);
+  }
+  .stats-bar .lbl {
+    color: #888;
+  }
+
+  /* ===== СЕТКА ИГР ===== */
+  .games-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 28px;
+    margin-bottom: 60px;
+  }
+
+  .game-card {
+    position: relative;
+    padding: 32px 26px;
+    background: rgba(10, 0, 25, 0.75);
+    border: 2px solid var(--card-color, var(--cyan));
+    border-radius: 14px;
+    cursor: pointer;
+    text-decoration: none;
+    color: #fff;
+    overflow: hidden;
+    transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    box-shadow: 0 0 20px rgba(0, 255, 249, 0.15);
+    backdrop-filter: blur(10px);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 240px;
+  }
+
+  .game-card::before {
+    content: '';
+    position: absolute;
+    top: -50%; left: -50%;
+    width: 200%; height: 200%;
+    background: conic-gradient(transparent, var(--card-color, var(--cyan)), transparent 30%);
+    animation: rotate 6s linear infinite;
+    opacity: 0;
+    transition: opacity 0.3s;
+    z-index: 0;
+  }
+
+  .game-card:hover::before { opacity: 0.15; }
+
+  @keyframes rotate { to { transform: rotate(360deg); } }
+
+  .game-card:hover {
+    transform: translateY(-10px) scale(1.02);
+    box-shadow:
+      0 0 30px var(--card-color, var(--cyan)),
+      0 0 60px var(--card-color, var(--cyan)),
+      inset 0 0 30px rgba(255,255,255,0.05);
+  }
+
+  .game-card > * { position: relative; z-index: 1; }
+
+  .card-icon {
+    font-size: 56px;
+    line-height: 1;
+    filter: drop-shadow(0 0 15px var(--card-color));
+  }
+
+  .card-title {
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    color: var(--card-color);
+    text-shadow: 0 0 12px var(--card-color);
+  }
+
+  .card-desc {
+    font-size: 13px;
+    line-height: 1.6;
+    color: #ccc;
+    letter-spacing: 0.5px;
+    flex: 1;
+  }
+
+  .card-tag {
+    display: inline-block;
+    padding: 4px 12px;
+    font-size: 11px;
+    letter-spacing: 2px;
+    border-radius: 20px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid var(--card-color);
+    color: var(--card-color);
+    align-self: flex-start;
+    margin-top: 4px;
+  }
+
+  .card-record {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: #666;
+    margin-top: 8px;
+  }
+
+  .card-record span {
+    color: var(--yellow);
+    text-shadow: 0 0 6px var(--yellow);
+  }
+
+  .card-play {
+    position: absolute;
+    top: 24px; right: 24px;
+    width: 42px; height: 42px;
+    border-radius: 50%;
+    background: var(--card-color);
+    color: var(--bg);
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    opacity: 0;
+    transform: scale(0.5) rotate(-90deg);
+    transition: all 0.3s;
+    box-shadow: 0 0 20px var(--card-color);
+  }
+
+  .game-card:hover .card-play {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
+
+  /* ===== ФУТЕР ===== */
+  footer {
+    text-align: center;
+    padding: 30px 0;
+    font-size: 12px;
+    letter-spacing: 3px;
+    color: #555;
+    border-top: 1px solid rgba(255,255,255,0.08);
+  }
+
+  footer span { color: var(--pink); text-shadow: 0 0 8px var(--pink); }
+
+  /* ===== КНОПКА СБРОСА РЕКОРДОВ ===== */
+  .reset-btn {
+    display: block;
+    margin: 0 auto 40px;
+    padding: 12px 30px;
+    background: transparent;
+    border: 1px solid var(--red);
+    color: var(--red);
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    letter-spacing: 3px;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: 0.2s;
+  }
+  .reset-btn:hover {
+    background: rgba(255, 51, 85, 0.2);
+    box-shadow: 0 0 15px var(--red);
+  }
+
+  @media (max-width: 600px) {
+    .container { padding: 24px 16px 60px; }
+    header { margin-bottom: 30px; }
+    .games-grid { gap: 18px; }
+    .game-card { padding: 24px 20px; min-height: auto; }
+    .stats-bar { gap: 20px; font-size: 11px; }
+    .stats-bar .num { font-size: 22px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.001s !important;
+      transition-duration: 0.001s !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+
+<div class="container">
+  <header>
+    <h1 class="logo">NEON <span>HUB</span></h1>
+    <div class="subtitle">// ИГРАЙ ВО ВСЁ, БЕЙ РЕКОРДЫ //</div>
+    <div class="stats-bar">
+      <div><div class="num" id="totalGames">6</div><div class="lbl">ИГР</div></div>
+      <div><div class="num" id="totalWins">0</div><div class="lbl">РЕКОРДОВ</div></div>
+      <div><div class="num" id="bestScore">0</div><div class="lbl">ЛУЧШИЙ СЧЁТ</div></div>
+    </div>
+  </header>
+
+  <div class="games-grid" id="gamesGrid"></div>
+
+  <button class="reset-btn" id="resetBtn">СБРОСИТЬ ВСЕ РЕКОРДЫ</button>
+
+  <footer>СДЕЛАНО С <span>♥</span> </footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ============================================================
+  // СПИСОК ИГР
+  // ============================================================
+  const GAMES = [
+    {
+      id: 'survivor',
+      name: 'NEON SURVIVOR',
+      icon: '🔥',
+      color: '#ff00de',
+      desc: 'Выживай против волн врагов. Стрельба авто, собирай опыт, качай скиллы. Босс каждые 5 волн.',
+      tag: 'SURVIVAL-ШУТЕР',
+      file: 'games/survivor.html',
+      recordKey: 'neon_best',
+      recordLabel: 'СЧЁТ'
+    },
+    {
+      id: 'breakout',
+      name: 'NEON BREAKOUT',
+      icon: '🧱',
+      color: '#00fff9',
+      desc: 'Разбей все блоки мячом. Управляй платформой, лови бонусы, собирай комбо.',
+      tag: 'АРКАДА',
+      file: 'games/breakout.html',
+      recordKey: 'neon_breakout_best',
+      recordLabel: 'СЧЁТ'
+    },
+    {
+      id: 'snake',
+      name: 'NEON SNAKE',
+      icon: '🐍',
+      color: '#39ff14',
+      desc: 'Классическая змейка с порталами. Собирай сферы, расти, лови жёлтые звёзды для x2.',
+      tag: 'КЛАССИКА',
+      file: 'games/snake.html',
+      recordKey: 'neon_snake_best',
+      recordLabel: 'СЧЁТ'
+    },
+    {
+      id: 'runner',
+      name: 'NEON RUNNER',
+      icon: '🏃',
+      color: '#ff8800',
+      desc: 'Бесконечный раннер. Прыгай, дэши, собирай кристаллы. Скорость растёт с каждым метром.',
+      tag: 'РАННЕР',
+      file: 'games/runner.html',
+      recordKey: 'neon_runner_best',
+      recordLabel: 'МЕТРОВ'
+    },
+    {
+      id: 'volley',
+      name: 'NEON VOLLEY',
+      icon: '🏐',
+      color: '#ffe600',
+      desc: 'Аркадный волейбол против ИИ. Отбивай мяч, ускоряй его, дэши к перехвату. Первый до 5.',
+      tag: 'СПОРТ',
+      file: 'games/volley.html',
+      recordKey: null,
+      recordLabel: null
+    },
+    {
+      id: 'iq',
+      name: 'NEON IQ TEST',
+      icon: '🧠',
+      color: '#8800ff',
+      desc: '10 вопросов на логику, математику и скорость. Узнай свой IQ и рейтинг.',
+      tag: 'ТЕСТ',
+      file: 'games/iq.html',
+      recordKey: null,
+      recordLabel: null
+    }
+  ];
+
+  // ============================================================
+  // РЕНДЕР КАРТОЧЕК
+  // ============================================================
+  const grid = document.getElementById('gamesGrid');
+  const totalGames = document.getElementById('totalGames');
+  const totalWins = document.getElementById('totalWins');
+  const bestScoreEl = document.getElementById('bestScore');
+  const resetBtn = document.getElementById('resetBtn');
+
+  totalGames.textContent = GAMES.length;
+
+  function renderGames() {
+    grid.innerHTML = '';
+    let recordCount = 0;
+    let maxScore = 0;
+
+    GAMES.forEach(game => {
+      let record = 0;
+      if (game.recordKey) {
+        record = Number(localStorage.getItem(game.recordKey) || 0);
+        if (record > 0) {
+          recordCount++;
+          if (record > maxScore) maxScore = record;
+        }
+      }
+
+      const card = document.createElement('a');
+      card.className = 'game-card';
+      card.href = game.file;
+      card.style.setProperty('--card-color', game.color);
+      card.innerHTML = `
+        <div class="card-play">▶</div>
+        <div class="card-icon">${game.icon}</div>
+        <div class="card-title">${game.name}</div>
+        <div class="card-desc">${game.desc}</div>
+        <div class="card-tag">${game.tag}</div>
+        ${game.recordKey ? `<div class="card-record">РЕКОРД: <span>${record || '—'}</span> ${game.recordLabel || ''}</div>` : ''}
+      `;
+      grid.appendChild(card);
+    });
+
+    totalWins.textContent = recordCount;
+    bestScoreEl.textContent = maxScore;
+  }
+
+  renderGames();
+
+  // ============================================================
+  // СБРОС РЕКОРДОВ
+  // ============================================================
+  resetBtn.addEventListener('click', () => {
+    if (!confirm('Точно сбросить все рекорды? Это нельзя отменить.')) return;
+    GAMES.forEach(g => {
+      if (g.recordKey) localStorage.removeItem(g.recordKey);
+    });
+    localStorage.removeItem('neon_arena_best');
+    renderGames();
+    alert('Рекорды сброшены!');
+  });
+
+  // ============================================================
+  // ФОН: ЗВЁЗДЫ + ЧАСТИЦЫ
+  // ============================================================
+  const canvas = document.getElementById('bg-canvas');
+  const ctx = canvas.getContext('2d');
+  let W = 0, H = 0;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const stars = [];
+  const NEBULA_COLORS = ['#00fff9', '#ff00de', '#39ff14', '#8800ff', '#ffe600'];
+
+  function initStars() {
+    stars.length = 0;
+    const count = Math.floor((W * H) / 8000);
+    for (let i = 0; i < Math.min(250, count); i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        size: Math.random() * 1.8 + 0.4,
+        speed: Math.random() * 0.4 + 0.1,
+        color: NEBULA_COLORS[Math.floor(Math.random() * NEBULA_COLORS.length)],
+        twinkle: Math.random() * Math.PI * 2
+      });
+    }
+  }
+  initStars();
+  window.addEventListener('resize', initStars);
+
+  let mouseX = W / 2, mouseY = H / 2;
+  document.addEventListener('mousemove', e => {
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+  });
+
+  let t = 0;
+
+  function draw() {
+    t += 0.01;
+
+    // Фон
+    ctx.fillStyle = '#05000a';
+    ctx.fillRect(0, 0, W, H);
+
+    // Туманность (радиальные градиенты)
+    const n1 = ctx.createRadialGradient(
+      W * 0.2 + Math.sin(t) * 50,
+      H * 0.3 + Math.cos(t * 0.7) * 50,
+      0,
+      W * 0.2, H * 0.3, W * 0.5
+    );
+    n1.addColorStop(0, 'rgba(255,0,222,0.08)');
+    n1.addColorStop(1, 'rgba(255,0,222,0)');
+    ctx.fillStyle = n1;
+    ctx.fillRect(0, 0, W, H);
+
+    const n2 = ctx.createRadialGradient(
+      W * 0.8 + Math.cos(t * 0.8) * 60,
+      H * 0.7 + Math.sin(t * 0.6) * 60,
+      0,
+      W * 0.8, H * 0.7, W * 0.5
+    );
+    n2.addColorStop(0, 'rgba(0,255,249,0.07)');
+    n2.addColorStop(1, 'rgba(0,255,249,0)');
+    ctx.fillStyle = n2;
+    ctx.fillRect(0, 0, W, H);
+
+    // Звёзды
+    for (const s of stars) {
+      s.y += s.speed;
+      if (s.y > H + 5) { s.y = -5; s.x = Math.random() * W; }
+      s.twinkle += 0.03;
+
+      // Реакция на мышь
+      const dx = s.x - mouseX;
+      const dy = s.y - mouseY;
+      const dist = Math.hypot(dx, dy);
+      let x = s.x, y = s.y;
+      if (dist < 150 && dist > 1) {
+        const force = (150 - dist) / 150;
+        x += (dx / dist) * force * 25;
+        y += (dy / dist) * force * 25;
+      }
+
+      const alpha = 0.4 + Math.sin(s.twinkle) * 0.4;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = s.color;
+      ctx.shadowBlur = 8;
+      ctx.shadowColor = s.color;
+      ctx.beginPath();
+      ctx.arc(x, y, s.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+
+    requestAnimationFrame(draw);
+  }
+  draw();
+
+  // ============================================================
+  // ДИНАМИЧЕСКИЙ ФОН КАРТОЧЕК
+  // ============================================================
+  // Лёгкий hover-эффект: наклон карточки за мышью
+  document.querySelectorAll('.game-card').forEach(card => {
+    card.addEventListener('mousemove', e => {
+      const rect = card.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / rect.width - 0.5;
+      const y = (e.clientY - rect.top) / rect.height - 0.5;
+      card.style.transform = `translateY(-10px) scale(1.02) rotateX(${-y * 5}deg) rotateY(${x * 5}deg)`;
+    });
+    card.addEventListener('mouseleave', () => {
+      card.style.transform = '';
+    });
+  });
+
+})();
+</script>
+</body>
+</html>
